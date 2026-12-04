@@ -354,38 +354,23 @@ describe('waitlist', () => {
     const w = await db.call('join_waitlist', [U.alice, R.study1, at(D1, '10:00'), at(D1, '11:00'), 1]);
     return { b, w };
   }
-  it('offer on cancel with a real hold; accepting books atomically', async () => {
+  it('cancel tells everybody in line, holds nothing, first to book wins', async () => {
     const { b } = await setup();
     await db.fails('join_waitlist', [U.alice, R.study1, at(D1, '10:00'), at(D1, '11:00'), 1], 'DUPLICATE_WAITLIST');
     await db.fails('join_waitlist', [U.chiara, R.study1, at(D1, '12:00'), at(D1, '13:00'), 1], 'SLOT_FREE');
-    await db.call('cancel_booking', [U.bruno, b, null]);
-    const offer = await db.one(`select id, status from waitlist_offers where profile_id=$1`, [U.alice]);
-    expect(offer.status).toBe('offered');
-    await db.bookFails(U.chiara, R.study1, at(D1, '10:00'), at(D1, '11:00'), 'RESOURCE_UNAVAILABLE'); // hold blocks others
-    const bid = await db.call('accept_offer', [U.alice, offer.id]);
-    expect((await db.one(`select organizer_id from bookings where id=$1`, [bid])).organizer_id).toBe(U.alice);
-    expect((await db.one(`select count(*)::int n from resource_occupancies where kind='hold'`)).n).toBe(0);
-  });
-  it('hold expires, the queue advances to the next entry, nothing is auto-booked', async () => {
-    const { b } = await setup();
     await db.call('join_waitlist', [U.chiara, R.study1, at(D1, '10:00'), at(D1, '11:00'), 1]);
     await db.call('cancel_booking', [U.bruno, b, null]);
-    expect((await db.one(`select count(*)::int n from bookings where organizer_id=$1`, [U.alice])).n).toBe(0);
-    const o1 = await db.one(`select id from waitlist_offers where profile_id=$1`, [U.alice]);
-    expect((await db.one(`select count(*)::int n from waitlist_offers where profile_id=$1`, [U.chiara])).n).toBe(0); // one exclusive offer at a time
-    const later = at('2027-01-13', '10:11'); // hold is 10 minutes
-    await db.jobs(later);
-    await db.fails('accept_offer', [U.alice, o1.id], 'OFFER_EXPIRED', later);
-    const o2 = await db.one(`select id, status from waitlist_offers where profile_id=$1`, [U.chiara], later);
-    expect(o2.status).toBe('offered');
-    await db.call('accept_offer', [U.chiara, o2.id], later);
-  });
-  it('withdrawing passes a live hold on', async () => {
-    const { b, w } = await setup();
-    await db.call('cancel_booking', [U.bruno, b, null]);
-    await db.call('withdraw_waitlist', [U.alice, w]);
+    expect((await db.one(`select count(*)::int n from notifications where kind='waitlist_offer'`)).n).toBe(2);
+    expect((await db.one(`select count(*)::int n from bookings where organizer_id in ($1,$2)`, [U.alice, U.chiara])).n).toBe(0); // nothing auto-booked
     expect((await db.one(`select count(*)::int n from resource_occupancies where kind='hold'`)).n).toBe(0);
     await db.book(U.chiara, R.study1, at(D1, '10:00'), at(D1, '11:00'));
+    await db.bookFails(U.alice, R.study1, at(D1, '10:00'), at(D1, '11:00'), 'RESOURCE_UNAVAILABLE');
+  });
+  it('a withdrawn entry is not told', async () => {
+    const { b, w } = await setup();
+    await db.call('withdraw_waitlist', [U.alice, w]);
+    await db.call('cancel_booking', [U.bruno, b, null]);
+    expect((await db.one(`select count(*)::int n from notifications where kind='waitlist_offer'`)).n).toBe(0);
   });
 });
 

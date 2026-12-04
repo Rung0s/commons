@@ -32,15 +32,23 @@ export async function setDemoSession(userId: string) {
 export async function clearDemoSession() { (await cookies()).delete('commons_demo'); (await cookies()).delete('commons_guest'); }
 
 /** open mode: a name is the whole sign-in. The cookie is signed, so a visitor cannot become somebody else's profile. */
-export async function createGuest(rawName: string): Promise<string | null> {
+export const cleanPhone = (raw: string) => raw.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+export const phoneOk = (p: string) => /^\+?\d{7,20}$/.test(p);
+export const emailOk = (e: string) => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+
+export async function createGuest(rawName: string, rawPhone: string, rawEmail: string): Promise<string | 'name' | 'phone' | 'email' | null> {
   const name = rawName.replace(/\s+/g, ' ').trim().slice(0, 40);
-  if (name.length < 2) return null;
+  if (name.length < 2) return 'name';
+  const phone = cleanPhone(rawPhone);
+  if (!phoneOk(phone)) return 'phone';
+  const contact = rawEmail.trim().toLowerCase();
+  if (!emailOk(contact)) return 'email';
   const recent = await one<{ n: number }>("select count(*)::int n from profiles where email like $1 and created_at > now() - interval '1 hour'", [`%@${GUEST_DOMAIN}`]);
   if ((recent?.n ?? 0) >= 150) return null;
   const id = randomUUID();
   const email = `${id}@${GUEST_DOMAIN}`;
   await q('insert into allowed_email_domains (domain) values ($1) on conflict do nothing', [GUEST_DOMAIN]);
-  await q('insert into profiles (id, email, display_name) values ($1, $2, $3)', [id, email, name]);
+  await q('insert into profiles (id, email, display_name, phone, contact_email) values ($1, $2, $3, $4, $5)', [id, email, name, phone, contact]);
   await q('insert into resident_memberships (email) values ($1) on conflict do nothing', [email]);
   (await cookies()).set('commons_guest', `${id}.${sign(id)}`, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 120, secure: process.env.NODE_ENV === 'production' });
   return id;

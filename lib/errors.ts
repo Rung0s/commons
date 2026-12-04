@@ -26,6 +26,7 @@ export const ERROR_TEXT: Record<string, string> = {
   RATE_LIMITED: 'Too many attempts. Try again later.',
   OFFER_EXPIRED: 'This offer has expired.',
   SLOT_FREE: 'That slot is free right now. Book it directly.',
+  BAD_CONTACT: 'That phone number or email does not look right.',
   DUPLICATE_WAITLIST: 'You are already on the waitlist for this slot.',
   DUPLICATE_APPEAL: 'There is already an open appeal for this restriction.',
   PERMISSIONS_NOT_CONFIRMED: 'Confirm that screening permissions and house rules are satisfied.',

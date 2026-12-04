@@ -73,3 +73,11 @@ export const plans = (uid: string) => q<Plan>(
    where w.status = 'active'
      and ((w.starts_at is null and w.created_at > app_now() - interval '7 days') or w.starts_at > app_now() - interval '2 hours')
    order by w.starts_at nulls last, w.created_at desc`, [uid]);
+
+export type QueueRow = { entry_id: string; profile_id: string; display_name: string; phone: string | null; start_at: string; end_at: string };
+export const queueFor = (resourceId: string) => q<QueueRow>('select * from spot_queue($1)', [resourceId]);
+export const phonesOf = async (ids: string[]) => {
+  if (!ids.length) return new Map<string, string>();
+  const rows = await q<{ id: string; phone: string | null }>('select id, phone from profiles where id = any($1::uuid[])', [ids]);
+  return new Map(rows.filter((r) => r.phone).map((r) => [r.id, r.phone as string]));
+};

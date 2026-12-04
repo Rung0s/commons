@@ -10,7 +10,7 @@ import QRCode from 'qrcode';
 import { headers } from 'next/headers';
 import { ReportForm } from '@/components/ReportForm';
 import { ShareButton } from '@/components/ShareButton';
-import { firstName } from '@/lib/board';
+import { firstName, phonesOf } from '@/lib/board';
 import { cancelAction, checkinAction, leaveAction, releaseAction } from '../../../actions';
 import { StatusChip } from '../page';
 
@@ -30,6 +30,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const back = `/bookings/${b.id}`;
   const minsLeft = Math.max(0, Math.round((end - t) / 60000));
   const tok = (await one<{ join_token: string }>('select join_token from bookings where id = $1', [b.id]))?.join_token;
+  const phones = await phonesOf(b.people.map((p) => p.id));
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('x-forwarded-host') ?? h.get('host')}`;
   const joinQr = tok ? await QRCode.toString(`${origin}/join/${tok}`, { type: 'svg', margin: 1, color: { dark: '#14171a', light: '#faf8f2' } }) : null;
@@ -74,7 +75,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
           <section className="card p-5" aria-labelledby="ppl">
             <h2 id="ppl" className="mb-1 font-display text-3xl font-extrabold uppercase">Who is in</h2>
             <p className="muted mb-3 text-sm">{b.accepted_count} named of {b.headcount} · {b.resource_name} allows {b.capacity}</p>
-            <ul className="grid gap-1 text-lg font-semibold">{b.people.map((p) => <li key={p.id}>{firstName(p.display_name)}{p.role === 'organizer' && <span className="chip ml-2">Organizer</span>}</li>)}</ul>
+            <ul className="grid gap-1 text-lg font-semibold">{b.people.map((p) => <li key={p.id}>{firstName(p.display_name)}{p.role === 'organizer' && <span className="chip ml-2">Organizer</span>}{phones.get(p.id) && <a className="link ml-3 text-base font-medium" href={`tel:${phones.get(p.id)}`}>{phones.get(p.id)}</a>}</li>)}</ul>
             {tok && ['confirmed', 'checked_in'].includes(b.status) && (
               <div className="mt-5 grid gap-2 border-t border-line pt-4">
                 <p className="text-sm font-semibold">Send this link to your group. One tap and they are on the booking.</p>

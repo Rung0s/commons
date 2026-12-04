@@ -137,3 +137,22 @@ describe('dorm plans', () => {
     await db.fails('join_plan', [U.chiara, token], 'INVALID_STATE');
   });
 });
+
+describe('line for a taken slot', () => {
+  it('everybody in line is told at once when it frees up, nothing is held, a free slot cannot be queued', async () => {
+    const cinema = await db.slug('cinema');
+    const s = at(D1, '21:00'), e = at(D1, '22:00');
+    await db.fails('join_waitlist', [U.bruno, cinema, s, e, 2], 'SLOT_FREE');
+    const b = await db.book(U.alice, cinema, s, e, 2);
+    await db.call('join_waitlist', [U.bruno, cinema, s, e, 2]);
+    await db.call('join_waitlist', [U.chiara, cinema, s, e, 2]);
+    await db.fails('join_waitlist', [U.bruno, cinema, s, e, 2], 'DUPLICATE_WAITLIST');
+    expect(await db.q('select * from spot_queue($1)', [cinema])).toHaveLength(2);
+    await db.call('cancel_booking', [U.alice, b, null]);
+    const n = await db.q("select profile_id, body from notifications where kind='waitlist_offer'");
+    expect(n.map((r: any) => r.profile_id).sort()).toEqual([U.bruno, U.chiara].sort());
+    expect(n.find((r: any) => r.profile_id === U.bruno).body).toContain('Chiara');
+    expect((await db.q("select count(*)::int n from resource_occupancies where kind='hold'"))[0].n).toBe(0);
+    await db.book(U.dario, cinema, s, e, 2); // first to book gets it
+  });
+});

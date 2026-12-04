@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { call, EngineError, one, q } from '@/lib/db';
 import { errorText } from '@/lib/errors';
-import { requireAdmin, requireResident, requireStaff } from '@/lib/session';
+import { cleanPhone, emailOk, phoneOk, requireAdmin, requireResident, requireStaff } from '@/lib/session';
 
 // ------------------------------------------------------------------ helpers
 type Flash = { m?: string; e?: string };
@@ -72,6 +72,18 @@ export async function joinWaitlistAction(f: FormData) {
     await call('join_waitlist', [s.id, res.id, await toTs(date, start), await toTs(date, start + dur), Math.max(1, num(f, 'headcount') || 1)]);
   }, ['/bookings']);
 }
+/** get in line for a slot that somebody else holds; everybody in line is told when it frees up */
+export async function queueAction(f: FormData) {
+  const s = await requireResident();
+  const back = safeBack(f.get('back'), '/');
+  await run(back, 'You are in line. If this slot frees up you get a notice and an email, and the first to book gets it.', async () => {
+    const b = await one<{ resource_id: string; start_at: Date; end_at: Date; min_people: number }>(
+      `select b.resource_id, b.start_at, b.end_at, r.min_people from bookings b join resources r on r.id = b.resource_id
+       where b.id = $1 and b.status in ('confirmed', 'checked_in')`, [str(f, 'id')]);
+    if (!b) throw new EngineError('NOT_FOUND');
+    await call('join_waitlist', [s.id, b.resource_id, b.start_at, b.end_at, Math.max(1, b.min_people)]);
+  }, ['/']);
+}
 export async function withdrawWaitlistAction(f: FormData) {
   const s = await requireResident();
   await run(safeBack(f.get('back'), '/bookings'), 'Removed from the waitlist.', () => call('withdraw_waitlist', [s.id, str(f, 'id')]));
@@ -133,8 +145,11 @@ export async function markReadAction(f: FormData) {
 export async function profileAction(f: FormData) {
   const s = await requireResident();
   const name = str(f, 'name').slice(0, 60);
-  await q('update profiles set display_name = coalesce(nullif($2, \'\'), display_name), notify_email = $3, directory_opt_in = $4, notify_plans = $5 where id = $1',
-    [s.id, name, f.get('notify_email') === 'on', f.get('directory') === 'on', f.get('notify_plans') === 'on']);
+  const phone = cleanPhone(str(f, 'phone')); const mail = str(f, 'contact_email').trim().toLowerCase();
+  if (phone && !phoneOk(phone)) go('/profile', { e: 'BAD_CONTACT' });
+  if (mail && !emailOk(mail)) go('/profile', { e: 'BAD_CONTACT' });
+  await q('update profiles set display_name = coalesce(nullif($2, \'\'), display_name), notify_email = $3, directory_opt_in = $4, notify_plans = $5, phone = nullif($6, \'\'), contact_email = nullif($7, \'\') where id = $1',
+    [s.id, name, f.get('notify_email') === 'on', f.get('directory') === 'on', f.get('notify_plans') === 'on', phone, mail]);
   go('/profile', { m: 'Settings saved.' });
 }
 export async function appealAction(f: FormData) {

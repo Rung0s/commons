@@ -29,9 +29,17 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
               <input name="name" required minLength={2} maxLength={40} className="input" placeholder="e.g. Ayşe" autoComplete="given-name" autoFocus />
             </label>
             {e === 'name' && <p role="alert" className="notice" data-tone="bad">Type a name with at least 2 characters.</p>}
+            <label className="field text-base">Phone number (other people in the dorm will see it)
+              <input name="phone" type="tel" required minLength={7} maxLength={24} className="input" placeholder="+39 333 123 4567" autoComplete="tel" inputMode="tel" />
+            </label>
+            {e === 'phone' && <p role="alert" className="notice" data-tone="bad">Type a phone number with 7 to 20 digits.</p>}
+            <label className="field text-base">Email (only for notices, nobody sees it)
+              <input name="email" type="email" required maxLength={120} className="input" placeholder="you@example.com" autoComplete="email" />
+            </label>
+            {e === 'email' && <p role="alert" className="notice" data-tone="bad">That email does not look right.</p>}
             <button className="btn btn-signal !min-h-14 text-lg">Open the board</button>
           </form>
-          <p className="muted text-sm">No account, no email, no password. Pilot access: your name is not verified yet, so be kind. <Link href="/about" className="link">What is this and what is missing?</Link></p>
+          <p className="muted text-sm">No password. Pilot access: nothing is verified yet, so be kind. Your phone number is shown to other people in the dorm (in a booking or a line), your email is not. <Link href="/about" className="link">What is this and what is missing?</Link></p>
         </div>
       ) : authMode() === 'supabase' ? (
         <div className="card p-6"><OtpForms next={next} /></div>

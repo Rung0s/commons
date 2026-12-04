@@ -13,7 +13,7 @@ export const metadata = { title: 'Profile' };
 export default async function Profile({ searchParams }: { searchParams: Promise<{ m?: string; e?: string }> }) {
   const s = await requireResident();
   const sp = await searchParams;
-  const me = (await one<any>('select display_name, notify_email, notify_plans, directory_opt_in from profiles where id = $1', [s.id]))!;
+  const me = (await one<any>('select display_name, phone, contact_email, notify_email, notify_plans, directory_opt_in from profiles where id = $1', [s.id]))!;
   const restr = await myRestrictions(s.id);
   const nowActive = restr.filter((r: any) => r.status === 'active' && new Date(r.ends_at) > new Date());
   return (
@@ -26,6 +26,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <p className="muted text-sm">{s.email}</p>
           <form action={profileAction} className="grid gap-4">
             <label className="field">Display name (shown to people in your bookings)<input name="name" className="input" defaultValue={me.display_name} maxLength={60} /></label>
+            <label className="field">Phone (shown to people in your bookings and in a line)<input name="phone" type="tel" className="input" defaultValue={me.phone ?? ''} maxLength={24} inputMode="tel" autoComplete="tel" /></label>
+            <label className="field">Email for notices (nobody sees it)<input name="contact_email" type="email" className="input" defaultValue={me.contact_email ?? ''} maxLength={120} autoComplete="email" /></label>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="notify_email" defaultChecked={me.notify_email} className="size-5 accent-accent" /> Email me reminders and decisions (in-app notifications are always on)</label>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="notify_plans" defaultChecked={me.notify_plans} className="size-5 accent-accent" /> Email me when someone posts a plan (at most one email every 12 hours)</label>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="directory" defaultChecked={me.directory_opt_in} className="size-5 accent-accent" /> Allow my name in the opt-in directory (not available yet; stored for later)</label>

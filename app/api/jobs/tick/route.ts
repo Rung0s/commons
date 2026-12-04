@@ -26,11 +26,11 @@ async function tick(req: Request) {
   if (!authorised(req)) return Response.json({ error: 'unauthorised' }, { status: 401 });
   const jobs = await call('run_lifecycle_jobs', []);
   const due = await q<any>(
-    `select o.id, o.subject, o.body, p.email, o.attempts from notification_outbox o join profiles p on p.id = o.profile_id
+    `select o.id, o.subject, o.body, coalesce(p.contact_email, case when p.email like '%@guest.commons.local' then null else p.email end) as email, o.attempts from notification_outbox o join profiles p on p.id = o.profile_id
      where o.status = 'pending' and o.send_after <= now() order by o.created_at limit 50`);
   let sent = 0, skipped = 0, failed = 0;
   for (const m of due) {
-    const r = await sendEmail(m.email, m.subject, m.body);
+    const r = m.email ? await sendEmail(m.email, m.subject, m.body) : { ok: false, skipped: true, error: 'no email address' };
     if (r.ok) { sent++; await pool.query("update notification_outbox set status='sent', sent_at=now(), attempts=attempts+1 where id=$1", [m.id]); }
     else if (r.skipped) { skipped++; await pool.query("update notification_outbox set status='skipped', last_error=$2 where id=$1", [m.id, r.error]); }
     else {

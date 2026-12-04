@@ -85,16 +85,16 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
 
       {wait.length > 0 && (
         <section className="mt-8" id="waitlist" aria-labelledby="wl">
-          <h2 id="wl" className="mb-3 text-xl font-bold">Waitlist</h2>
+          <h2 id="wl" className="mb-3 text-xl font-bold">In line</h2>
           <ul className="grid gap-3">{wait.map((w: any) => (
             <li key={w.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
-                <p className="font-bold">{w.resource_name} <span className={`chip ml-2 ${w.offer_id ? 'chip-ok' : 'chip-info'}`}>{w.offer_id ? '● Offer: accept now' : '◌ Waiting'}</span></p>
+                <p className="font-bold">{w.resource_name} <span className={`chip ml-2 ${w.offer_id ? 'chip-ok' : 'chip-info'}`}>{w.offer_id ? '● Offer: accept now' : '◌ In line'}</span></p>
                 <p className="muted text-sm">{day(w.start_at)} · {range(w.start_at, w.end_at)}{w.offer_id ? ` · hold ends ${time(w.hold_until)}` : ''}</p>
               </div>
               <div className="flex gap-2">
                 {w.offer_id && <form action={acceptOfferAction}><input type="hidden" name="offer" value={w.offer_id} /><SubmitButton className="btn btn-sm">Accept &amp; book</SubmitButton></form>}
-                <form action={withdrawWaitlistAction}><input type="hidden" name="id" value={w.id} /><SubmitButton className="btn btn-ghost btn-sm">Leave waitlist</SubmitButton></form>
+                <form action={withdrawWaitlistAction}><input type="hidden" name="id" value={w.id} /><input type="hidden" name="back" value="/bookings" /><SubmitButton className="btn btn-ghost btn-sm">Leave the line</SubmitButton></form>
               </div>
             </li>))}</ul>
         </section>

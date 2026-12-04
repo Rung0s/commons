@@ -8,13 +8,13 @@ import { SpotPhoto } from '@/components/SpotPhoto';
 import { Strip, type Block } from '@/components/Strip';
 import { SubmitButton } from '@/components/SubmitButton';
 import { headline } from '@/components/SpotRow';
-import { firstName, policyFor, primeRange, primeUsed, roster, who } from '@/lib/board';
+import { firstName, phonesOf, policyFor, primeRange, primeUsed, queueFor, roster, who } from '@/lib/board';
 import { catalog } from '@/lib/catalog';
 import { availability, dbNow, myBookings, resourceBySlug } from '@/lib/data';
 import { one } from '@/lib/db';
 import { requireResident } from '@/lib/session';
 import { addDays, clipToDate, dateLabel, day, localDate, localMin, minLabel } from '@/lib/time';
-import { cancelAction, joinLinkAction } from '../../../actions';
+import { cancelAction, joinLinkAction, queueAction, withdrawWaitlistAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
 type SP = { date?: string; m?: string; e?: string };
@@ -34,6 +34,7 @@ export default async function SpotPage({ params, searchParams }: { params: Promi
     catalog(now, 8), policyFor(res.category), roster(new Date(+now - 864e5), new Date(+now + 8 * 864e5)), myBookings(s.id),
   ]);
   const pol = policy!;
+  const queue = await queueFor(res.id);
   const av = availability(res, blocks, now);
   const rows = all.filter((r) => r.resource_id === res.id);
   const dayRows = rows.filter((r) => clipToDate(date, r.start_at, r.end_at));
@@ -55,6 +56,7 @@ export default async function SpotPage({ params, searchParams }: { params: Promi
   const firstStart = date === today ? Math.floor((nowMin ?? 0) / pol.slot_minutes) * pol.slot_minutes : 0;
   const prime = primeRange(date, pol);
   const used = await primeUsed(s.id, res.category, res.id, date);
+  const phones = await phonesOf([...new Set(dayRows.map((r) => r.organizer_id))]);
   const h = headline({ res, av }, rows, now);
 
   return (
@@ -106,13 +108,16 @@ export default async function SpotPage({ params, searchParams }: { params: Promi
                 const mine = mineIds.has(r.booking_id);
                 const joinable = !mine && +new Date(r.end_at) > +now;
                 const c = clipToDate(date, r.start_at, r.end_at)!;
+                const line = queue.filter((x) => +new Date(x.start_at) < +new Date(r.end_at) && +new Date(x.end_at) > +new Date(r.start_at));
+                const inLine = line.find((x) => x.profile_id === s.id);
                 return (
                   <li key={r.booking_id} className="grid gap-2 border-b border-line py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                       <p className="text-xl font-extrabold">{minLabel(c[0])}–{minLabel(c[1])}</p>
                       <p className="muted text-sm font-semibold">{Math.max(r.headcount, r.people.length)} {Math.max(r.headcount, r.people.length) === 1 ? 'person' : 'people'}{r.status === 'checked_in' ? ' · in the room' : ''}{mine ? ' · you' : ''}</p>
                     </div>
-                    <p className="font-semibold">{r.people.map(firstName).join(', ')}{Math.max(r.headcount, r.people.length) > r.people.length ? ` +${Math.max(r.headcount, r.people.length) - r.people.length}` : ''}</p>
+                    <p className="font-semibold">{r.people.map(firstName).join(', ')}{Math.max(r.headcount, r.people.length) > r.people.length ? ` +${Math.max(r.headcount, r.people.length) - r.people.length}` : ''}{phones.get(r.organizer_id) && !mine ? <span className="muted font-medium"> · {firstName(r.organizer_name)}: <a className="link" href={`tel:${phones.get(r.organizer_id)}`}>{phones.get(r.organizer_id)}</a></span> : null}</p>
+                    {line.length > 0 && <p className="text-sm"><b>In line:</b> {line.map((x, i) => <span key={x.entry_id}>{i > 0 && ', '}{firstName(x.display_name)}{x.phone ? <> <a className="link" href={`tel:${x.phone}`}>{x.phone}</a></> : null}</span>)}</p>}
                     <div className="flex flex-wrap items-center gap-2">
                       {mine && r.organizer_id === s.id && r.status === 'confirmed' && (
                         <form action={cancelAction}><input type="hidden" name="id" value={r.booking_id} /><input type="hidden" name="back" value={`/resources/${res.slug}?date=${date}`} /><SubmitButton className="btn btn-danger btn-sm" pending="Cancelling…">Cancel my booking</SubmitButton></form>
@@ -120,6 +125,8 @@ export default async function SpotPage({ params, searchParams }: { params: Promi
                       {joinable && (
                         <form action={joinLinkAction}><input type="hidden" name="token" value={r.join_token} /><SubmitButton className="btn btn-sm">I am joining</SubmitButton></form>
                       )}
+                      {joinable && !inLine && <form action={queueAction}><input type="hidden" name="id" value={r.booking_id} /><input type="hidden" name="back" value={`/resources/${res.slug}?date=${date}`} /><SubmitButton className="btn btn-ghost btn-sm" pending="…">Get in line</SubmitButton></form>}
+                      {inLine && <form action={withdrawWaitlistAction}><input type="hidden" name="id" value={inLine.entry_id} /><input type="hidden" name="back" value={`/resources/${res.slug}?date=${date}`} /><SubmitButton className="btn btn-ghost btn-sm" pending="…">Leave the line</SubmitButton></form>}
                       <ShareButton path={`/join/${r.join_token}`} text={`${res.name} ${minLabel(c[0])}–${minLabel(c[1])} (${who(r.people, r.headcount)}). Join:`} label="Share link" />
                     </div>
                     {!mine && <ReportForm booking={r.booking_id} back={`/resources/${res.slug}?date=${date}`} label="Report this booking" />}

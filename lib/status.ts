@@ -18,12 +18,13 @@ export const SECTIONS: Section[] = [
       'The board ("Right now"): for each spot, free or taken, until when, who has it, and a one-line day strip with prime time hatched.',
       'One-screen booking: pick a start, a length and how many people. Minimums: Blue 4; TV, Cinema, Table Tennis and Table Football 2; Piano 1. The person who booked can cancel from My bookings (or the spot page) any time until it is over, so a room nobody turned up for is released at once.',
       'Prime-time fairness: in the evenings and on weekends a person can book ahead at most 2 times per spot per week. If a spot is still free 30 minutes before the start, anyone can take it, even with no prime-time bookings left.',
+      'A line for taken slots: if the slot you want is booked, get in line. When it is cancelled or released, everybody in line is told at once (in the app and by email once email works). Nothing is held and nothing is booked for you: the first to book gets it. People in line see the names of the others and phone numbers, so they can decide to share the room.',
       'Joining is unlimited: share the link from a booking (or let someone scan its QR code) and one tap puts a person on it. People joining do not use their own limits.',
       'Watch parties: announce a match or a movie on the Cinema or the TV, people tap "I am in", and when enough are in the creator books it and everyone joins the booking.',
       'Plans in the dorm: a general board for things like pizza, a hike or a study session. Everyone gets an in-app notification, with a link to share in the group chat.',
       'Reports with a photo: if someone is not following the rules, a resident can report the booking with a photo. The photo is shrunk on the phone before it is sent.',
       'Check-in by the QR code at the room, automatic release of unclaimed bookings, a warning and then short restrictions for repeated no-shows.',
-      'Pilot sign-in: you type a name and you are in. No account, no email, no password.',
+      'Pilot sign-in: you type a name, a phone number and an email, and you are in. No password. The phone number is shown to other people in the dorm (in a booking or a line); the email is never shown and is only used for notices.',
     ],
   },
   {
@@ -47,7 +48,8 @@ export const SECTIONS: Section[] = [
   {
     h: 'Known limits of this pilot',
     ul: [
-      'Names are not verified. Anyone with the link can enter with any name, and clearing the browser means a new identity. Please do not treat the names as proof of who someone is.',
+      'Phone numbers are visible to anyone who signs in, and sign-in is open to anyone with the link. Treat the pilot link as semi-private: share it in the dorm group only. Once real sign-in exists, phone numbers should be visible only to verified residents.',
+      'Names, phone numbers and emails are not verified. Anyone with the link can enter with any name, and clearing the browser means a new identity. Please do not treat the names as proof of who someone is.',
       'There are no moderators or administrators in this mode, so the report inbox and the settings screens cannot be opened from the site. Reports are stored with their photos, but nobody is reading them yet.',
       'No emails are sent. There is no email provider connected, so the "email me about plans" setting is stored but does nothing yet. In-app notifications work.',
       'The numbers are our assumptions, not the dorm\'s decisions: room capacities, opening hours (08:00 or 10:00 until 00:00), the prime-time window (weekdays from 18:00, weekends from 10:00), 2 bookings per spot per week, the 30 minute walk-up window, the 15 minute check-in grace.',

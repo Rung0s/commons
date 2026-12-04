@@ -18,8 +18,8 @@ export async function demoLoginAction(f: FormData) {
 export async function guestLoginAction(f: FormData) {
   if (authMode() !== 'open') redirect('/login');
   const next = safeNext(f.get('next'));
-  const id = await createGuest(String(f.get('name') ?? ''));
-  if (!id) redirect(`/login?e=name&next=${encodeURIComponent(next)}`);
+  const id = await createGuest(String(f.get('name') ?? ''), String(f.get('phone') ?? ''), String(f.get('email') ?? ''));
+  if (id === 'name' || id === 'phone' || id === 'email' || !id) redirect(`/login?e=${id ?? 'name'}&next=${encodeURIComponent(next)}`);
   redirect(next);
 }
 
