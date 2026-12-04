@@ -34,6 +34,8 @@ COMMONS is a dorm board for six walk-up spots: Blue, TV, Cinema, Piano, Table Te
 - Joining a booking is unlimited: open the share link or scan the QR on the booking page, one tap.
 - Reports carry a photo (downscaled on the phone) and go to moderators only.
 - Names of the people on a booking are visible to residents on purpose.
+- Watch parties: announce a match or a movie on Cinema or TV, people tap "I am in", the creator books it when enough are in and everyone joins the booking.
+- Plans: general dorm plans (not a room). In-app notification for everyone, email only for residents who allow it, at most one plan email per person per 12 hours, 2 plans a day per poster. Email needs a Resend key; without one the outbox marks mail `skipped`.
 
 Configure the spots with `supabase/spots.sql` after the migrations (capacities and hours there are assumptions). Put real photos in `public/spaces/` and set `resources.photo_url` to `/spaces/<slug>.jpg`.
 

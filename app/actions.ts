@@ -133,8 +133,8 @@ export async function markReadAction(f: FormData) {
 export async function profileAction(f: FormData) {
   const s = await requireResident();
   const name = str(f, 'name').slice(0, 60);
-  await q('update profiles set display_name = coalesce(nullif($2, \'\'), display_name), notify_email = $3, directory_opt_in = $4 where id = $1',
-    [s.id, name, f.get('notify_email') === 'on', f.get('directory') === 'on']);
+  await q('update profiles set display_name = coalesce(nullif($2, \'\'), display_name), notify_email = $3, directory_opt_in = $4, notify_plans = $5 where id = $1',
+    [s.id, name, f.get('notify_email') === 'on', f.get('directory') === 'on', f.get('notify_plans') === 'on']);
   go('/profile', { m: 'Settings saved.' });
 }
 export async function appealAction(f: FormData) {
@@ -160,6 +160,64 @@ export async function joinLinkAction(f: FormData) {
   revalidatePath('/'); revalidatePath('/bookings');
   if (failure || !id) go(`/join/${encodeURIComponent(str(f, 'token'))}`, { e: failure ?? 'UNKNOWN' });
   redirect(`/bookings/${id}?m=${encodeURIComponent('You are in. You show up on the board with this booking.')}`);
+}
+
+// ------------------------------------------------------------------ watch parties
+export async function createPollAction(f: FormData) {
+  const s = await requireResident();
+  let failure: string | null = null;
+  try {
+    const res = await one<{ id: string }>('select id from resources where slug = $1', [str(f, 'slug')]);
+    if (!res) throw new EngineError('NOT_FOUND');
+    const date = str(f, 'date'), start = num(f, 'start'), dur = num(f, 'duration');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(start) || !Number.isFinite(dur)) throw new EngineError('INVALID_SLOT');
+    await call('create_watch_poll', [s.id, res.id, str(f, 'kind') === 'movie' ? 'movie' : 'match', str(f, 'title'), await toTs(date, start), await toTs(date, start + dur)]);
+  } catch (e) { failure = e instanceof EngineError ? e.code : 'UNKNOWN'; if (!(e instanceof EngineError)) console.error(e); }
+  revalidatePath('/');
+  if (failure) go('/watch/new', { e: failure });
+  go('/', { m: 'Watch party posted. Share it so people can tap "I am in".' });
+}
+export async function joinPollAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'You are in.', () => call('join_watch_poll', [s.id, str(f, 'token')]), ['/']);
+}
+export async function leavePollAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'You left the watch party.', () => call('leave_watch_poll', [s.id, str(f, 'id')]), ['/']);
+}
+export async function cancelPollAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'Watch party cancelled.', () => call('cancel_watch_poll', [s.id, str(f, 'id')]), ['/']);
+}
+export async function bookPollAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'Booked. Everyone who was in is on the booking.', () => call('book_watch_poll', [s.id, str(f, 'id')]), ['/', '/bookings']);
+}
+
+// ------------------------------------------------------------------ dorm plans
+export async function createPlanAction(f: FormData) {
+  const s = await requireResident();
+  let failure: string | null = null;
+  try {
+    const date = str(f, 'date'), start = f.get('start') === '' || f.get('start') === null ? null : num(f, 'start');
+    const ts = date && start !== null && Number.isFinite(start) && /^\d{4}-\d{2}-\d{2}$/.test(date) ? await toTs(date, start) : null;
+    await call('create_plan', [s.id, str(f, 'title'), str(f, 'details').slice(0, 500), str(f, 'place').slice(0, 80), ts]);
+  } catch (e) { failure = e instanceof EngineError ? e.code : 'UNKNOWN'; if (!(e instanceof EngineError)) console.error(e); }
+  revalidatePath('/');
+  if (failure) go('/plans/new', { e: failure });
+  go('/#plans', { m: 'Plan posted. Others get a notification; share the link in your group to gather people.' });
+}
+export async function joinPlanAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'You are in.', () => call('join_plan', [s.id, str(f, 'token')]), ['/']);
+}
+export async function leavePlanAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'You are out.', () => call('leave_plan', [s.id, str(f, 'id')]), ['/']);
+}
+export async function cancelPlanAction(f: FormData) {
+  const s = await requireResident();
+  await run(safeBack(f.get('back'), '/'), 'Plan cancelled.', () => call('cancel_plan', [s.id, str(f, 'id')]), ['/']);
 }
 
 // ------------------------------------------------------------------ events

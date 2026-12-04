@@ -76,3 +76,64 @@ describe('reports with a photo', () => {
     expect(r.photo).toMatch(/^data:image\/jpeg/);
   });
 });
+
+describe('watch parties', () => {
+  it('collects people, books for everyone, and late joiners join the booking', async () => {
+    const cinema = await db.slug('cinema'), piano = await db.slug('piano');
+    await db.fails('create_watch_poll', [U.alice, piano, 'match', 'Derby', at(D1, '21:00'), at(D1, '23:00')], 'RESOURCE_UNAVAILABLE');
+    const poll = await db.call('create_watch_poll', [U.alice, cinema, 'match', 'Derby night', at(D1, '21:00'), at(D1, '23:00')]);
+    const token = (await db.one('select join_token from watch_polls where id=$1', [poll])).join_token as string;
+    await db.fails('book_watch_poll', [U.alice, poll], 'MIN_PEOPLE'); // creator alone is 1, Cinema needs 2
+    await db.call('join_watch_poll', [U.bruno, token]);
+    await db.call('join_watch_poll', [U.bruno, token]); // idempotent
+    await db.call('join_watch_poll', [U.chiara, token]);
+    await db.fails('book_watch_poll', [U.bruno, poll], 'NOT_AUTHORIZED');
+    const bid = await db.call('book_watch_poll', [U.alice, poll]);
+    const roster = await db.one('select * from day_roster($1,$2) where booking_id=$3', [at(D1, '00:00'), at(D2, '00:00'), bid]);
+    expect(roster.people).toEqual(['Alice (demo)', 'Bruno (demo)', 'Chiara (demo)']);
+    expect(roster.headcount).toBe(3);
+    await db.call('join_watch_poll', [U.dario, token]); // after booking: joins the booking too
+    const after = await db.one('select * from day_roster($1,$2) where booking_id=$3', [at(D1, '00:00'), at(D2, '00:00'), bid]);
+    expect(after.people).toContain('Dario (demo)');
+    expect((await db.one('select status from watch_polls where id=$1', [poll])).status).toBe('booked');
+  });
+  it('creator can cancel, voters can leave, a cancelled party cannot be joined', async () => {
+    const tv = await db.slug('tv');
+    const poll = await db.call('create_watch_poll', [U.alice, tv, 'movie', 'Movie night', at(D1, '21:00'), at(D1, '23:00')]);
+    const token = (await db.one('select join_token from watch_polls where id=$1', [poll])).join_token as string;
+    await db.call('join_watch_poll', [U.bruno, token]);
+    await db.call('leave_watch_poll', [U.bruno, poll]);
+    await db.fails('leave_watch_poll', [U.alice, poll], 'INVALID_STATE');
+    await db.call('cancel_watch_poll', [U.alice, poll]);
+    await db.fails('join_watch_poll', [U.chiara, token], 'INVALID_STATE');
+  });
+});
+
+describe('dorm plans', () => {
+  it('posts a plan, notifies in app, emails at most one per 12h and only to opted-in people', async () => {
+    await db.q('update profiles set notify_plans = false where id = $1', [U.chiara]);
+    const p1 = await db.call('create_plan', [U.alice, 'Pizza night', 'Kitchen, 8 pm', 'Kitchen', at(D1, '20:00')]);
+    const p2 = await db.call('create_plan', [U.alice, 'Board games', '', 'Hall', null]);
+    expect(p1).not.toBe(p2);
+    const inApp = await db.q(`select profile_id from notifications where kind = 'plan_new' and dedupe_key like $1`, [`plan:${p1}:%`]);
+    expect(inApp.map((r: any) => r.profile_id)).toContain(U.bruno);
+    expect(inApp.map((r: any) => r.profile_id)).not.toContain(U.alice);
+    const mails = await db.q(`select profile_id, dedupe_key from notification_outbox where kind = 'plan_new'`);
+    expect(mails.some((m: any) => m.profile_id === U.bruno && m.dedupe_key.includes(p1))).toBe(true);
+    expect(mails.some((m: any) => m.profile_id === U.chiara)).toBe(false);                      // opted out
+    expect(mails.filter((m: any) => m.profile_id === U.bruno).length).toBe(1);                  // second plan: throttled, in-app only
+    await db.fails('create_plan', [U.alice, 'Third today', '', '', null], 'RATE_LIMITED');
+  });
+  it('joins by token, leaves, creator cancels', async () => {
+    const id = await db.call('create_plan', [U.alice, 'Hike', '', 'Gate', at(D1, '10:00')]);
+    const token = (await db.one('select join_token from plans where id=$1', [id])).join_token as string;
+    await db.call('join_plan', [U.bruno, token]);
+    await db.call('join_plan', [U.bruno, token]);
+    expect((await db.one('select count(*)::int n from plan_joins where plan_id=$1', [id])).n).toBe(2);
+    await db.call('leave_plan', [U.bruno, id]);
+    await db.fails('leave_plan', [U.alice, id], 'INVALID_STATE');
+    await db.fails('cancel_plan', [U.bruno, id], 'NOT_AUTHORIZED');
+    await db.call('cancel_plan', [U.alice, id]);
+    await db.fails('join_plan', [U.chiara, token], 'INVALID_STATE');
+  });
+});

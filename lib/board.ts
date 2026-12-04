@@ -47,3 +47,29 @@ export async function primeUsed(uid: string, category: string, resourceId: strin
 
 export const weekDays = (today: string) => Array.from({ length: 7 }, (_, i) => addDays(today, i));
 export { localDate };
+
+export type Poll = {
+  id: string; kind: 'match' | 'movie'; title: string; start_at: string; end_at: string; status: 'open' | 'booked';
+  join_token: string; creator_id: string; booking_id: string | null; resource_name: string; slug: string; min_people: number;
+  people: string[]; i_am_in: boolean;
+};
+export const polls = (uid: string) => q<Poll>(
+  `select w.id, w.kind, w.title, w.start_at, w.end_at, w.status, w.join_token, w.creator_id, w.booking_id,
+          r.name resource_name, r.slug, r.min_people,
+          (select array_agg(p.display_name order by v.joined_at) from watch_poll_votes v join profiles p on p.id = v.profile_id where v.poll_id = w.id) people,
+          exists (select 1 from watch_poll_votes v where v.poll_id = w.id and v.profile_id = $1) i_am_in
+   from watch_polls w join resources r on r.id = w.resource_id
+   where w.status in ('open', 'booked') and w.end_at > app_now() order by w.start_at`, [uid]);
+
+export type Plan = {
+  id: string; title: string; details: string; place: string; starts_at: string | null; join_token: string; creator_id: string;
+  creator_name: string; people: string[]; i_am_in: boolean;
+};
+export const plans = (uid: string) => q<Plan>(
+  `select w.id, w.title, w.details, w.place, w.starts_at, w.join_token, w.creator_id, o.display_name creator_name,
+          (select array_agg(p.display_name order by j.joined_at) from plan_joins j join profiles p on p.id = j.profile_id where j.plan_id = w.id) people,
+          exists (select 1 from plan_joins j where j.plan_id = w.id and j.profile_id = $1) i_am_in
+   from plans w join profiles o on o.id = w.creator_id
+   where w.status = 'active'
+     and ((w.starts_at is null and w.created_at > app_now() - interval '7 days') or w.starts_at > app_now() - interval '2 hours')
+   order by w.starts_at nulls last, w.created_at desc`, [uid]);
