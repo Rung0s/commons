@@ -7,13 +7,12 @@ const fLong = f({ weekday: 'long', day: 'numeric', month: 'long' });
 const fParts = f({ year: 'numeric', month: '2-digit', day: '2-digit' });
 
 export const time = (d: Date | string) => fTime.format(new Date(d));
-/** like time() but shows a local midnight boundary as 24:00 (for 'until' / closing times) */
-export const timeEnd = (d: Date | string) => { const t = time(d); return t === '00:00' ? '24:00' : t; };
+/** midnight is always written 00:00 */
+export const timeEnd = (d: Date | string) => time(d);
 export const day = (d: Date | string) => fDay.format(new Date(d));
 export const dayLong = (d: Date | string) => fLong.format(new Date(d));
 export const range = (a: Date | string, b: Date | string) => {
-  const end = time(b);
-  return `${time(a)}–${end === '00:00' ? '24:00' : end}`;
+  return `${time(a)}–${time(b)}`;
 };
 
 /** 'YYYY-MM-DD' of the local calendar date */
@@ -26,7 +25,7 @@ export function addDays(date: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-export const minLabel = (m: number) => `${String(Math.floor(m / 60) % 24 === 0 && m >= 1440 ? 24 : Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const minLabel = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const dateLabel = (date: string) => dayLong(new Date(`${date}T12:00:00Z`));
 export const durationLabel = (min: number) => (min % 60 === 0 ? `${min / 60} h` : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
 
