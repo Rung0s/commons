@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       <main id="main" className="mx-auto w-full max-w-5xl px-5 py-7 md:px-8 md:py-10">
         {children}
-        <div className="mt-10 border-t border-line pt-3"><Live /></div>
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3"><Live /><Link href="/about" className="text-sm font-semibold underline underline-offset-4">What is this, and what is left?</Link></div>
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid border-t-[1.5px] border-line-strong bg-bg pb-[env(safe-area-inset-bottom)] md:hidden" style={{ gridTemplateColumns: `repeat(${NAV.length + (s.isMod ? 1 : 0)}, 1fr)` }}>

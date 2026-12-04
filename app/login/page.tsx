@@ -2,13 +2,14 @@ import { redirect } from 'next/navigation';
 import { OtpForms } from '@/components/OtpForms';
 import { q } from '@/lib/db';
 import { authMode, demoAllowed, getSession } from '@/lib/session';
-import { demoLoginAction } from './actions';
+import Link from 'next/link';
+import { demoLoginAction, guestLoginAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sign in' };
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next: rawNext } = await searchParams;
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; e?: string }> }) {
+  const { next: rawNext, e } = await searchParams;
   const next = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
   if (await getSession()) redirect(next);
   const demo = demoAllowed();
@@ -20,7 +21,19 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <h1 className="wordmark text-5xl">Commons</h1>
         <p className="mt-3 text-lg font-semibold">Cinema, TV, Blue room, Piano, Table Tennis, Table Football. See who has it, take it, share the link.</p>
       </div>
-      {authMode() === 'supabase' ? (
+      {authMode() === 'open' ? (
+        <div className="card grid gap-4 p-6" style={{ borderColor: 'var(--color-line-strong)' }}>
+          <form action={guestLoginAction} className="grid gap-3">
+            <input type="hidden" name="next" value={next} />
+            <label className="field text-base">Your name, so people see who is in
+              <input name="name" required minLength={2} maxLength={40} className="input" placeholder="e.g. Ayşe" autoComplete="given-name" autoFocus />
+            </label>
+            {e === 'name' && <p role="alert" className="notice" data-tone="bad">Type a name with at least 2 characters.</p>}
+            <button className="btn btn-signal !min-h-14 text-lg">Open the board</button>
+          </form>
+          <p className="muted text-sm">No account, no email, no password. Pilot access: your name is not verified yet, so be kind. <Link href="/about" className="link">What is this and what is missing?</Link></p>
+        </div>
+      ) : authMode() === 'supabase' ? (
         <div className="card p-6"><OtpForms next={next} /></div>
       ) : demo ? (
         <div className="card grid gap-4 p-6">

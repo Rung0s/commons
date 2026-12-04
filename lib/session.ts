@@ -1,5 +1,5 @@
 import 'server-only';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { call, one, q } from './db';
@@ -9,8 +9,11 @@ export type Session = {
   isAdmin: boolean; isMod: boolean; isResident: boolean; accessOpen: boolean;
 };
 
-export const authMode = (): 'demo' | 'supabase' =>
-  process.env.AUTH_MODE === 'supabase' ? 'supabase' : 'demo';
+/** demo: synthetic picker (never on production). open: pick a name, no email, no verification (pilot).
+ *  supabase: real email one-time code. */
+export const authMode = (): 'demo' | 'supabase' | 'open' =>
+  process.env.AUTH_MODE === 'supabase' ? 'supabase' : process.env.AUTH_MODE === 'open' ? 'open' : 'demo';
+export const GUEST_DOMAIN = 'guest.commons.local';
 
 /** demo sign-in is synthetic-data only and is hard-disabled on production deployments */
 export const demoAllowed = () => authMode() === 'demo' && process.env.VERCEL_ENV !== 'production';
@@ -26,9 +29,33 @@ export async function setDemoSession(userId: string) {
   const jar = await cookies();
   jar.set('commons_demo', `${userId}.${sign(userId)}`, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 8, secure: process.env.NODE_ENV === 'production' });
 }
-export async function clearDemoSession() { (await cookies()).delete('commons_demo'); }
+export async function clearDemoSession() { (await cookies()).delete('commons_demo'); (await cookies()).delete('commons_guest'); }
+
+/** open mode: a name is the whole sign-in. The cookie is signed, so a visitor cannot become somebody else's profile. */
+export async function createGuest(rawName: string): Promise<string | null> {
+  const name = rawName.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (name.length < 2) return null;
+  const recent = await one<{ n: number }>("select count(*)::int n from profiles where email like $1 and created_at > now() - interval '1 hour'", [`%@${GUEST_DOMAIN}`]);
+  if ((recent?.n ?? 0) >= 150) return null;
+  const id = randomUUID();
+  const email = `${id}@${GUEST_DOMAIN}`;
+  await q('insert into allowed_email_domains (domain) values ($1) on conflict do nothing', [GUEST_DOMAIN]);
+  await q('insert into profiles (id, email, display_name) values ($1, $2, $3)', [id, email, name]);
+  await q('insert into resident_memberships (email) values ($1) on conflict do nothing', [email]);
+  (await cookies()).set('commons_guest', `${id}.${sign(id)}`, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 120, secure: process.env.NODE_ENV === 'production' });
+  return id;
+}
 
 async function currentUserId(): Promise<string | null> {
+  if (authMode() === 'open') {
+    const raw = (await cookies()).get('commons_guest')?.value;
+    if (!raw) return null;
+    const [id, sig] = raw.split('.');
+    if (!id || !sig) return null;
+    const expected = Buffer.from(sign(id)); const got = Buffer.from(sig);
+    if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
+    return id;
+  }
   if (authMode() === 'demo') {
     if (!demoAllowed()) return null;
     const raw = (await cookies()).get('commons_demo')?.value;

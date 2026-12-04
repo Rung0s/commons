@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { one } from '@/lib/db';
-import { authMode, clearDemoSession, demoAllowed, ensureProfile, setDemoSession } from '@/lib/session';
+import { authMode, clearDemoSession, createGuest, demoAllowed, ensureProfile, setDemoSession } from '@/lib/session';
 import { supabaseServer } from '@/lib/supabase';
 
 const safeNext = (v: FormDataEntryValue | null) => { const n = typeof v === 'string' ? v : ''; return n.startsWith('/') && !n.startsWith('//') ? n : '/'; };
@@ -13,6 +13,14 @@ export async function demoLoginAction(f: FormData) {
   if (!ok) redirect('/login');
   await setDemoSession(id);
   redirect(safeNext(f.get('next')));
+}
+
+export async function guestLoginAction(f: FormData) {
+  if (authMode() !== 'open') redirect('/login');
+  const next = safeNext(f.get('next'));
+  const id = await createGuest(String(f.get('name') ?? ''));
+  if (!id) redirect(`/login?e=name&next=${encodeURIComponent(next)}`);
+  redirect(next);
 }
 
 export type OtpState = { sent?: boolean; email?: string; error?: string } | null;
