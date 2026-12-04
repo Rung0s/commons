@@ -14,7 +14,7 @@ import { availability, dbNow, myBookings, resourceBySlug } from '@/lib/data';
 import { one } from '@/lib/db';
 import { requireResident } from '@/lib/session';
 import { addDays, clipToDate, dateLabel, day, localDate, localMin, minLabel } from '@/lib/time';
-import { joinLinkAction } from '../../../actions';
+import { cancelAction, joinLinkAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
 type SP = { date?: string; m?: string; e?: string };
@@ -114,6 +114,9 @@ export default async function SpotPage({ params, searchParams }: { params: Promi
                     </div>
                     <p className="font-semibold">{r.people.map(firstName).join(', ')}{Math.max(r.headcount, r.people.length) > r.people.length ? ` +${Math.max(r.headcount, r.people.length) - r.people.length}` : ''}</p>
                     <div className="flex flex-wrap items-center gap-2">
+                      {mine && r.organizer_id === s.id && r.status === 'confirmed' && (
+                        <form action={cancelAction}><input type="hidden" name="id" value={r.booking_id} /><input type="hidden" name="back" value={`/resources/${res.slug}?date=${date}`} /><SubmitButton className="btn btn-danger btn-sm" pending="Cancelling…">Cancel my booking</SubmitButton></form>
+                      )}
                       {joinable && (
                         <form action={joinLinkAction}><input type="hidden" name="token" value={r.join_token} /><SubmitButton className="btn btn-sm">I am joining</SubmitButton></form>
                       )}

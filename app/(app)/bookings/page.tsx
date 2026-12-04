@@ -4,7 +4,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { dbNow, myBookings, myInvitations, myWaitlist, type BookingRow } from '@/lib/data';
 import { requireResident } from '@/lib/session';
 import { day, range, time } from '@/lib/time';
-import { acceptOfferAction, respondInviteAction, withdrawWaitlistAction } from '../../actions';
+import { acceptOfferAction, cancelAction, leaveAction, respondInviteAction, withdrawWaitlistAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My Bookings' };
@@ -21,26 +21,31 @@ export function StatusChip({ status }: { status: string }) {
   return <span className={`chip ${m.cls}`}><span aria-hidden="true">{m.glyph}</span>{m.label}</span>;
 }
 
-function Item({ b }: { b: BookingRow }) {
+function Item({ b, now }: { b: BookingRow; now: number }) {
+  const live = b.status === 'confirmed' && +new Date(b.end_at) > now;
+  const org = b.my_role === 'organizer';
+  const canLeave = !org && live && +new Date(b.start_at) > now;
   return (
-    <li>
-      <Link href={`/bookings/${b.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-4 no-underline hover:border-line-strong">
-        <div>
-          <p className="font-bold">{b.resource_name}{b.kind === 'event' && <span className="chip ml-2">Event</span>}</p>
-          <p className="muted text-sm">{day(b.start_at)} · {range(b.start_at, b.end_at)} · {b.my_role === 'organizer' ? 'organizer' : `invited by ${b.organizer_name}`}</p>
-        </div>
-        <StatusChip status={b.status} />
+    <li className="card flex flex-wrap items-center justify-between gap-3 p-4 hover:border-line-strong">
+      <Link href={`/bookings/${b.id}`} className="min-w-0 flex-1 no-underline">
+        <p className="font-display text-2xl font-extrabold uppercase leading-none">{b.resource_name}{b.kind === 'event' && <span className="chip ml-2">Event</span>}</p>
+        <p className="muted mt-1 text-sm">{day(b.start_at)} · {range(b.start_at, b.end_at)} · {org ? 'organizer' : `joined ${b.organizer_name}`}</p>
       </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusChip status={b.status} />
+        {live && org && <form action={cancelAction}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="back" value="/bookings" /><SubmitButton className="btn btn-danger btn-sm" pending="Cancelling…">Cancel</SubmitButton></form>}
+        {canLeave && <form action={leaveAction}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="back" value="/bookings" /><SubmitButton className="btn btn-ghost btn-sm">Leave</SubmitButton></form>}
+      </div>
     </li>
   );
 }
 
-function Section({ title, items, id }: { title: string; items: BookingRow[]; id: string }) {
+function Section({ title, items, id, now }: { title: string; items: BookingRow[]; id: string; now: number }) {
   if (!items.length) return null;
   return (
     <section className="mt-8" aria-labelledby={id}>
       <h2 id={id} className="mb-3 text-xl font-bold">{title}</h2>
-      <ul className="grid gap-3">{items.map((b) => <Item key={b.id} b={b} />)}</ul>
+      <ul className="grid gap-3">{items.map((b) => <Item key={b.id} b={b} now={now} />)}</ul>
     </section>
   );
 }
@@ -61,7 +66,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
   return (
     <>
       <Flash sp={sp} />
-      <h1 className="font-display text-3xl font-extrabold">My Bookings</h1>
+      <h1 className="font-display text-5xl font-extrabold uppercase leading-[.9] md:text-6xl">My bookings</h1>
       {empty && <div className="card mt-6 p-8 text-center"><p className="font-semibold">Nothing booked yet.</p><Link href="/" className="btn mt-4">See the board</Link></div>}
 
       {invites.length > 0 && (
@@ -95,11 +100,11 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      <Section id="act" title="Active" items={active} />
-      <Section id="up" title="Upcoming" items={upcoming} />
-      <Section id="past" title="Past" items={past} />
-      <Section id="ns" title="No-shows" items={noshow} />
-      <Section id="can" title="Cancelled" items={cancelled} />
+      <Section now={t} id="act" title="Active" items={active} />
+      <Section now={t} id="up" title="Upcoming" items={upcoming} />
+      <Section now={t} id="past" title="Past" items={past} />
+      <Section now={t} id="ns" title="No-shows" items={noshow} />
+      <Section now={t} id="can" title="Cancelled" items={cancelled} />
     </>
   );
 }

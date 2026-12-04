@@ -227,13 +227,15 @@ describe('closures and hierarchy', () => {
 });
 
 describe('lifecycle: cancel, check-in, no-show, release', () => {
-  it('cancel before start frees the slot; after start it is a LATE_CANCEL', async () => {
+  it('cancel frees the slot, also after the start until the end; only the organizer may cancel', async () => {
     const b = await db.book(U.alice, R.study1, at(D1, '10:00'), at(D1, '11:00'));
     await db.call('cancel_booking', [U.alice, b, 'plans changed']);
     await db.book(U.bruno, R.study1, at(D1, '10:00'), at(D1, '11:00'));
     const b2 = await db.book(U.chiara, R.study2, at(D1, '12:00'), at(D1, '13:00'));
-    await db.fails('cancel_booking', [U.chiara, b2, null], 'LATE_CANCEL', at(D1, '12:05'));
     await db.fails('cancel_booking', [U.dario, b2, null], 'NOT_AUTHORIZED');
+    await db.call('cancel_booking', [U.chiara, b2, null], at(D1, '12:05')); // started, nobody checked in: still cancellable
+    await db.book(U.dario, R.study2, at(D1, '12:30'), at(D1, '13:00'), 1, null, at(D1, '12:05'));
+    await db.fails('cancel_booking', [U.dario, await db.one("select id from bookings where organizer_id=$1", [U.dario]).then((r: any) => r.id), null], 'INVALID_STATE', at(D1, '13:10'));
   });
   it('cancelled bookings do not consume quota', async () => {
     const b = await db.book(U.alice, R.study1, at(D1, '08:00'), at(D1, '11:00'));

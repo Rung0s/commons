@@ -11,7 +11,7 @@ This is a pilot built in one session. It is open for friends to try. It is not a
 ## What works today
 
 - The board ("Right now"): for each spot, free or taken, until when, who has it, and a one-line day strip with prime time hatched.
-- One-screen booking: pick a start, a length and how many people. Minimums: Blue 4; TV, Cinema, Table Tennis and Table Football 2; Piano 1. Cancel any time before it starts.
+- One-screen booking: pick a start, a length and how many people. Minimums: Blue 4; TV, Cinema, Table Tennis and Table Football 2; Piano 1. The person who booked can cancel from My bookings (or the spot page) any time until it is over, so a room nobody turned up for is released at once.
 - Prime-time fairness: in the evenings and on weekends a person can book ahead at most 2 times per spot per week. If a spot is still free 30 minutes before the start, anyone can take it, even with no prime-time bookings left.
 - Joining is unlimited: share the link from a booking (or let someone scan its QR code) and one tap puts a person on it. People joining do not use their own limits.
 - Watch parties: announce a match or a movie on the Cinema or the TV, people tap "I am in", and when enough are in the creator books it and everyone joins the booking.

@@ -96,7 +96,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
             <h2 className="mb-3 text-lg font-bold">Actions</h2>
             <div className="grid gap-2">
               <a href={`/bookings/${b.id}/calendar.ics`} className="btn btn-ghost" data-allow-offline>Add to calendar (.ics)</a>
-              {org && b.status === 'confirmed' && beforeStart && (
+              {org && b.status === 'confirmed' && (
                 <form action={cancelAction} className="grid gap-2">
                   <input type="hidden" name="id" value={b.id} /><input type="hidden" name="back" value="/bookings" />
                   <SubmitButton className="btn btn-danger w-full">Cancel booking</SubmitButton>
@@ -105,7 +105,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
               {!org && b.status === 'confirmed' && beforeStart && (
                 <form action={leaveAction}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="back" value="/bookings" /><SubmitButton className="btn btn-danger w-full">Leave this booking</SubmitButton></form>
               )}
-              {org && b.status === 'confirmed' && !beforeStart && <p className="muted text-sm">It already started, so it can no longer be cancelled by you. Ask a moderator if something went wrong.</p>}
+              
             </div>
           </section>
           <section className="card p-5 text-sm">
